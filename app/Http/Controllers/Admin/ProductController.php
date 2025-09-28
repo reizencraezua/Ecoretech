@@ -1,0 +1,104 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Product;
+use Illuminate\Http\Request;
+
+class ProductController extends Controller
+{
+	public function index(Request $request)
+	{
+		$query = Product::query();
+
+		if ($request->has('search')) {
+			$search = $request->search;
+			$query->where(function ($q) use ($search) {
+				$q->where('product_name', 'like', "%{$search}%")
+				  ->orWhere('product_description', 'like', "%{$search}%");
+			});
+		}
+
+		$products = $query->orderBy('product_id', 'asc')->paginate(15);
+
+		return view('admin.products.index', compact('products'));
+	}
+
+	public function create()
+	{
+		return view('admin.products.create');
+	}
+
+	public function store(Request $request)
+	{
+		$validated = $request->validate([
+			'product_name' => 'required|string|max:255',
+			'base_price' => 'required|numeric|min:0',
+			'product_description' => 'nullable|string',
+		]);
+
+		Product::create($validated);
+
+		return redirect()->route('admin.products.index')
+						->with('success', 'Product created successfully.');
+	}
+
+	public function show(Product $product)
+	{
+		// Get orders that contain this product
+		$orders = \App\Models\Order::whereHas('details', function($query) use ($product) {
+			$query->where('item_type', 'product')
+				  ->where('item_id', $product->product_id);
+		})->with(['customer', 'payments'])->latest()->get();
+
+		// Get all payments related to orders containing this product
+		$payments = \App\Models\Payment::whereHas('order.details', function($query) use ($product) {
+			$query->where('item_type', 'product')
+				  ->where('item_id', $product->product_id);
+		})->with('order.customer')->latest()->get();
+
+		// Calculate statistics
+		$totalOrders = $orders->count();
+		$totalRevenue = $orders->sum('total_amount');
+		$totalPaid = $payments->sum('amount_paid');
+		$totalQuantity = $orders->sum(function($order) use ($product) {
+			return $order->details->where('item_type', 'product')
+								  ->where('item_id', $product->product_id)
+								  ->sum('quantity');
+		});
+
+		return view('admin.products.show', compact('product', 'orders', 'payments', 'totalOrders', 'totalRevenue', 'totalPaid', 'totalQuantity'));
+	}
+
+	public function edit(Product $product)
+	{
+		$categories = \App\Models\Category::where('is_active', true)->orderBy('category_name')->get();
+		$sizes = \App\Models\Size::where('is_active', true)->orderBy('size_name')->get();
+		$units = \App\Models\Unit::where('is_active', true)->orderBy('unit_name')->get();
+		
+		return view('admin.products.edit', compact('product', 'categories', 'sizes', 'units'));
+	}
+
+	public function update(Request $request, Product $product)
+	{
+		$validated = $request->validate([
+			'product_name' => 'required|string|max:255',
+			'base_price' => 'required|numeric|min:0',
+			'product_description' => 'nullable|string',
+		]);
+
+		$product->update($validated);
+
+		return redirect()->route('admin.products.index')
+						->with('success', 'Product updated successfully.');
+	}
+
+	public function destroy(Product $product)
+	{
+		$product->delete();
+
+		return redirect()->route('admin.products.index')
+						->with('success', 'Product deleted successfully.');
+	}
+}
