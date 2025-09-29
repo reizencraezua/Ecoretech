@@ -30,7 +30,6 @@ use App\Http\Controllers\Admin\SizeController;
 use App\Http\Controllers\Admin\UnitController;
 use App\Http\Controllers\Admin\LayoutFeeController;
 use App\Http\Controllers\Admin\DiscountRuleController;
-use App\Http\Controllers\Admin\DiscountSettingController;
 
 // Authentication Routes
 Route::prefix('admin')->name('admin.')->group(function () {
@@ -63,14 +62,16 @@ Route::prefix('admin')->name('admin.')->group(function () {
 		Route::resource('products', ProductController::class);
 		Route::resource('services', ServiceController::class);
 
-		// Categories, Sizes, Units, Layout Fees, Discounts
+		// Categories, Sizes, Units, Layout Fees
 		Route::resource('categories', CategoryController::class);
 		Route::resource('sizes', SizeController::class);
 		Route::resource('units', UnitController::class);
 		Route::resource('layout-fees', LayoutFeeController::class);
 		Route::patch('layout-fees/{layoutFee}/activate', [LayoutFeeController::class, 'activate'])->name('layout-fees.activate');
+
+		// Discount Rules
 		Route::resource('discount-rules', DiscountRuleController::class);
-		Route::resource('discount-settings', DiscountSettingController::class);
+		Route::post('discount-rules/{discountRule}/toggle-status', [DiscountRuleController::class, 'toggleStatus'])->name('discount-rules.toggle-status');
 
 		// Employees
 		Route::resource('employees', EmployeeController::class);

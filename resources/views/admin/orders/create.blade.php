@@ -5,7 +5,7 @@
 @section('page-description', 'Create a new job order for a customer')
 
 @section('content')
-<div class="max-w-7xl mx-auto">
+<div class="max-w-full mx-auto px-4">
     <div class="bg-white rounded-lg shadow-md">
         <div class="px-6 py-4 border-b border-gray-200">
             <div class="flex items-center justify-between">
@@ -31,7 +31,7 @@
                     <i class="fas fa-clipboard-list mr-2 text-maroon"></i>
                     Order Information
                 </h3>
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
                     <div>
                         <label for="customer_id" class="block text-sm font-medium text-gray-700 mb-2">Customer *</label>
                         <select name="customer_id" id="customer_id" required
@@ -66,6 +66,28 @@
                             @endforeach
                         </select>
                         @error('employee_id')
+                            <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
+                        @enderror
+                    </div>
+                    
+                    <div>
+                        <label for="layout_employee_id" class="block text-sm font-medium text-gray-700 mb-2">Graphics Designer</label>
+                        <select name="layout_employee_id" id="layout_employee_id"
+                                class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-maroon focus:border-maroon @error('layout_employee_id') border-red-500 @enderror">
+                            <option value="">Select Graphics Designer (Optional)</option>
+                            @foreach($employees as $employee)
+                                @if($employee->job && $employee->job->job_title && 
+                                    (stripos($employee->job->job_title, 'design') !== false || 
+                                     stripos($employee->job->job_title, 'graphics') !== false ||
+                                     stripos($employee->job->job_title, 'layout') !== false ||
+                                     stripos($employee->job->job_title, 'artist') !== false))
+                                    <option value="{{ $employee->employee_id }}" {{ old('layout_employee_id') == $employee->employee_id ? 'selected' : '' }}>
+                                        {{ $employee->full_name }} - {{ $employee->job->job_title }}
+                                    </option>
+                                @endif
+                            @endforeach
+                        </select>
+                        @error('layout_employee_id')
                             <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
                         @enderror
                     </div>
@@ -115,6 +137,7 @@
                                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Unit</th>
                                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Size</th>
                                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Unit Price</th>
+                                <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Layout</th>
                                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Discount</th>
                                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Subtotal</th>
                                 <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Action</th>
@@ -142,7 +165,7 @@
                                             </template>
                                             <template x-if="item.type === 'service'">
                                                 <template x-for="service in services">
-                                                    <option :value="service.service_id" x-text="service.service_name + ' - ₱' + service.base_fee"></option>
+                                                    <option :value="service.service_id" x-text="service.service_name + ' - ₱' + service.base_fee + (service.layout_price > 0 ? ' (+₱' + service.layout_price + ' layout)' : '')"></option>
                                                 </template>
                                             </template>
                                         </select>
@@ -167,9 +190,17 @@
                                                placeholder="0.00">
                                     </td>
                                     <td class="px-4 py-4">
-                                        <input type="number" x-model="item.discount" @input="calculateSubtotal(index)" :name="`items[${index}][discount]`" 
-                                               step="0.01" min="0" class="w-24 px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-maroon focus:border-maroon"
-                                               placeholder="0.00">
+                                        <div class="flex items-center space-x-2">
+                                            <input type="checkbox" x-model="item.layout" @change="calculateSubtotal(index)" :name="`items[${index}][layout]`" 
+                                                   class="h-4 w-4 text-maroon focus:ring-maroon border-gray-300 rounded">
+                                            <span class="text-xs text-gray-600" x-text="item.layoutPrice > 0 ? '₱' + item.layoutPrice.toFixed(2) : ''"></span>
+                                        </div>
+                                    </td>
+                                    <td class="px-4 py-4">
+                                        <div class="text-center">
+                                            <span class="text-sm font-medium text-gray-900" x-text="item.discountAmount > 0 ? '₱' + item.discountAmount.toFixed(2) : '-'"></span>
+                                            <div class="text-xs text-gray-500" x-text="item.discountRule ? item.discountRule : ''"></div>
+                                        </div>
                                     </td>
                                     <td class="px-4 py-4">
                                         <span class="font-medium text-gray-900" x-text="'₱' + item.subtotal.toFixed(2)"></span>
@@ -183,101 +214,60 @@
                             </template>
                             
                             <tr x-show="items.length === 0">
-                                        <td colspan="8" class="px-4 py-8 text-center text-gray-500">
+                                        <td colspan="10" class="px-4 py-8 text-center text-gray-500">
                                     <i class="fas fa-box text-4xl mb-2"></i>
                                     <p>No items added yet. Click "Add Item" to start.</p>
                                 </td>
                             </tr>
                         </tbody>
-                        <tfoot class="bg-gray-50">
-                            <!-- Items Summary -->
-                            <tr class="border-t border-gray-200">
-                                <td colspan="7" class="px-4 py-2 text-sm text-gray-600">
-                                    <div class="flex justify-between">
-                                        <span>Items: <span class="font-medium" x-text="items.length"></span></span>
-                                        <span>Items Total: <span class="font-medium" x-text="'₱' + items.reduce((sum, item) => sum + item.subtotal, 0).toFixed(2)"></span></span>
-                                    </div>
-                                </td>
-                                <td colspan="2" class="px-4 py-2 text-sm text-gray-600">
-                                    <div class="text-right">
-                                        Layout Fee: <span class="font-medium" x-text="layoutDesign ? '₱' + parseFloat(layoutDesignFee || 0).toFixed(2) : '₱0.00'"></span>
-                                    </div>
-                                </td>
-                            </tr>
-                            <!-- Total Amount -->
-                            <tr class="bg-maroon text-white">
-                                <td colspan="7" class="px-4 py-4 text-right font-semibold text-lg">TOTAL AMOUNT:</td>
-                                <td class="px-4 py-4 font-bold text-xl" x-text="'₱' + totalAmount.toFixed(2)"></td>
-                                <td></td>
-                            </tr>
-                        </tfoot>
+                       
                     </table>
                 </div>
                 </div>
             </div>
 
-            <!-- Additional Services and Payment Section -->
+            <!-- Order Summary and Payment Section -->
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-                <!-- Additional Services -->
+                <!-- Order Summary -->
                 <div class="bg-white rounded-lg shadow-sm border border-gray-200">
                     <div class="px-6 py-4 border-b border-gray-200">
                         <h3 class="text-lg font-semibold text-gray-900 flex items-center">
-                            <i class="fas fa-palette mr-2 text-maroon"></i>
-                            Additional Services
+                            <i class="fas fa-calculator mr-2 text-maroon"></i>
+                            Order Summary
                         </h3>
                     </div>
                     <div class="p-6">
-                    <div class="p-4 bg-gray-50 rounded-lg mb-4">
-                        <div class="flex items-center space-x-3 mb-4">
-                            <input type="checkbox" name="layout_design" id="layout_design" value="1" 
-                                   x-model="layoutDesign" @change="updateTotalWithLayoutDesign()"
-                                   class="h-4 w-4 text-maroon focus:ring-maroon border-gray-300 rounded">
-                            <div>
-                                <label for="layout_design" class="text-sm font-medium text-gray-900 cursor-pointer">
-                                    Layout Design Service
-                                </label>
-                                <p class="text-xs text-gray-500">Professional layout design and formatting</p>
+                        <div class="space-y-4">
+                            <!-- Items Summary -->
+                            <div class="flex justify-between items-center py-2 border-b border-gray-100">
+                                <span class="text-sm text-gray-600">Items Subtotal:</span>
+                                <span class="text-sm font-medium text-gray-900" x-text="'₱' + items.reduce((sum, item) => sum + (item.quantity * item.price), 0).toFixed(2)"></span>
+                            </div>
+                            
+                            <!-- Layout Fees Summary -->
+                            <div class="flex justify-between items-center py-2 border-b border-gray-100">
+                                <span class="text-sm text-gray-600">Layout Fees:</span>
+                                <span class="text-sm font-medium text-gray-900" x-text="'₱' + items.reduce((sum, item) => sum + (item.layout ? item.layoutPrice : 0), 0).toFixed(2)"></span>
+                            </div>
+                            
+                            <!-- Discount Summary -->
+                            <div class="flex justify-between items-center py-2 border-b border-gray-100">
+                                <span class="text-sm text-gray-600">Total Discount:</span>
+                                <span class="text-sm font-medium text-green-600" x-text="'-₱' + items.reduce((sum, item) => sum + item.discountAmount, 0).toFixed(2)"></span>
+                            </div>
+                            
+                            <!-- Items Count -->
+                            <div class="flex justify-between items-center py-2 border-b border-gray-100">
+                                <span class="text-sm text-gray-600">Total Quantity:</span>
+                                <span class="text-sm font-medium text-gray-900" x-text="items.reduce((sum, item) => sum + (parseInt(item.quantity) || 0), 0) + ' quantity'"></span>
+                            </div>
+                            
+                            <!-- Total Amount -->
+                            <div class="flex justify-between items-center py-3 border-t-2 border-maroon">
+                                <span class="text-lg font-semibold text-gray-900">TOTAL AMOUNT:</span>
+                                <span class="text-xl font-bold text-maroon" x-text="'₱' + totalAmount.toFixed(2)"></span>
                             </div>
                         </div>
-                        
-                        <!-- Manual Layout Fee Input -->
-                        <div x-show="layoutDesign" x-transition class="mt-4">
-                            <label for="layout_design_fee" class="block text-sm font-medium text-gray-700 mb-2">Layout Design Fee (₱)</label>
-                            <div class="relative">
-                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                    <span class="text-gray-500 sm:text-sm">₱</span>
-                                </div>
-                                <input type="number" name="layout_design_fee" id="layout_design_fee" 
-                                       x-model="layoutDesignFee" @input="updateTotalWithLayoutDesign()"
-                                       step="0.01" min="0" 
-                                       class="w-full pl-8 pr-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-maroon focus:border-maroon"
-                                       placeholder="0.00">
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <!-- Layout Employee Selection -->
-                    <div x-show="layoutDesign" x-transition>
-                        <label for="layout_employee_id" class="block text-sm font-medium text-gray-700 mb-2">Assign Layout Employee</label>
-                        <select name="layout_employee_id" id="layout_employee_id"
-                                class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-maroon focus:border-maroon @error('layout_employee_id') border-red-500 @enderror">
-                            <option value="">Select Layout Employee</option>
-                            @foreach($employees as $employee)
-                                @if($employee->job && $employee->job->job_title && 
-                                    (stripos($employee->job->job_title, 'design') !== false || 
-                                     stripos($employee->job->job_title, 'graphic') !== false ||
-                                     stripos($employee->job->job_title, 'layout') !== false ||
-                                     stripos($employee->job->job_title, 'creative') !== false))
-                                    <option value="{{ $employee->employee_id }}" {{ old('layout_employee_id') == $employee->employee_id ? 'selected' : '' }}>
-                                        {{ $employee->full_name }} - {{ $employee->job->job_title }}
-                                    </option>
-                                @endif
-                            @endforeach
-                        </select>
-                        @error('layout_employee_id')
-                            <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
-                        @enderror
-                    </div>
                     </div>
                 </div>
 
@@ -299,7 +289,7 @@
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Payment Method</label>
-                        <select name="payment[payment_method]"
+                        <select name="payment[payment_method]" id="payment_method"
                                 class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-maroon focus:border-maroon">
                             <option value="">Select Method</option>
                             <option value="Cash">Cash</option>
@@ -308,6 +298,13 @@
                             <option value="Check">Check</option>
                             <option value="Credit Card">Credit Card</option>
                         </select>
+                    </div>
+                    
+                    <div id="reference_number_field" style="display: none;">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Reference Number</label>
+                        <input type="text" name="payment[reference_number]" id="reference_number"
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-maroon focus:border-maroon"
+                               placeholder="Enter reference number">
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Payment Term</label>
@@ -336,20 +333,6 @@
                 </div>
             </div>
 
-            <!-- Discount Guidelines -->
-            <div class="mb-8 bg-blue-50 rounded-lg p-4">
-                <h4 class="text-sm font-medium text-blue-900 mb-2">Discount Guidelines</h4>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-blue-700">
-                    <div class="flex items-center space-x-2">
-                        <i class="fas fa-info-circle"></i>
-                        <span>12-15% discount for orders of 20+ items</span>
-                    </div>
-                    <div class="flex items-center space-x-2">
-                        <i class="fas fa-info-circle"></i>
-                        <span>20-25% discount for bulk orders (1000+ items)</span>
-                    </div>
-                </div>
-            </div>
 
             <!-- Form Actions -->
             <div class="bg-white rounded-lg shadow-sm border border-gray-200">
@@ -381,15 +364,11 @@ function orderForm() {
     return {
         items: [],
         totalAmount: 0,
-        layoutDesign: false,
-        layoutDesignFee: 0,
         products: @json($products),
         services: @json($services),
         employees: @json($employees),
+        discountRules: @json($discountRules),
         
-        init() {
-            this.calculateTotal();
-        },
         
         addItem() {
             this.items.push({
@@ -399,7 +378,10 @@ function orderForm() {
                 unit: 'pcs',
                 size: '',
                 price: 0,
-                discount: 0,
+                layout: false,
+                layoutPrice: 0,
+                discountAmount: 0,
+                discountRule: '',
                 subtotal: 0
             });
             this.calculateTotal();
@@ -413,6 +395,10 @@ function orderForm() {
         updateItemOptions(index) {
             this.items[index].id = '';
             this.items[index].price = 0;
+            this.items[index].layout = false;
+            this.items[index].layoutPrice = 0;
+            this.items[index].discountAmount = 0;
+            this.items[index].discountRule = '';
             this.calculateSubtotal(index);
         },
         
@@ -421,12 +407,14 @@ function orderForm() {
             if (item.type === 'product' && item.id) {
                 const product = this.products.find(p => p.product_id == item.id);
                 if (product) {
-                    item.price = product.base_price;
+                    item.price = parseFloat(product.base_price) || 0;
+                    item.layoutPrice = parseFloat(product.layout_price) || 0;
                 }
             } else if (item.type === 'service' && item.id) {
                 const service = this.services.find(s => s.service_id == item.id);
                 if (service) {
-                    item.price = service.base_fee;
+                    item.price = parseFloat(service.base_fee) || 0;
+                    item.layoutPrice = parseFloat(service.layout_price) || 0;
                 }
             }
             this.calculateSubtotal(index);
@@ -434,58 +422,38 @@ function orderForm() {
         
         calculateSubtotal(index) {
             const item = this.items[index];
-            const subtotal = item.quantity * item.price;
-            const discount = item.discount || 0;
-            item.subtotal = Math.max(0, subtotal - discount);
+
+            // Ensure all values are properly converted to numbers
+            const quantity = parseFloat(item.quantity) || 0;
+            const price = parseFloat(item.price) || 0;
+            const layoutPrice = parseFloat(item.layoutPrice) || 0;
+
+            // Step 1: Compute base price (Quantity × Unit Price)
+            let baseAmount = quantity * price;
+
+            // Step 2: Compute discount from baseAmount only (not including layout fee)
+            item.discountAmount = this.calculateDiscount(baseAmount, quantity);
+            item.discountRule = this.getDiscountRule(quantity);
+
+            // Step 3: Apply discount
+            let subtotal = baseAmount - item.discountAmount;
+
+            // Step 4: Add layout fee if applicable
+            if (item.layout && layoutPrice > 0) {
+                subtotal += layoutPrice;
+            }
+
+            // Step 5: Ensure subtotal is never negative
+            item.subtotal = Math.max(0, subtotal);
+
+            // Step 6: Recalculate overall total
             this.calculateTotal();
         },
         
         calculateTotal() {
-            const itemsTotal = this.items.reduce((sum, item) => sum + item.subtotal, 0);
-            const layoutFee = this.layoutDesign ? parseFloat(this.layoutDesignFee || 0) : 0;
-            this.totalAmount = itemsTotal + layoutFee;
+            this.totalAmount = this.items.reduce((sum, item) => sum + item.subtotal, 0);
         },
         
-        updateTotalWithLayoutDesign() {
-            this.calculateTotal();
-            if (this.layoutDesign) {
-                this.assignGraphicDesigner();
-            } else {
-                // If layout is unchecked, clear layout employee field
-                const layoutEmployeeSelect = document.getElementById('layout_employee_id');
-                if (layoutEmployeeSelect) {
-                    layoutEmployeeSelect.value = '';
-                }
-            }
-        },
-        
-        assignGraphicDesigner() {
-            // Find graphic designer employees
-            const graphicDesigners = this.employees.filter(emp => 
-                emp.job && emp.job.job_title && 
-                (emp.job.job_title.toLowerCase().includes('design') || 
-                 emp.job.job_title.toLowerCase().includes('graphic') ||
-                 emp.job.job_title.toLowerCase().includes('layout') ||
-                 emp.job.job_title.toLowerCase().includes('creative'))
-            );
-            
-            if (graphicDesigners.length > 0) {
-                // Select the first graphic designer for layout
-                const designer = graphicDesigners[0];
-                const layoutEmployeeSelect = document.getElementById('layout_employee_id');
-                if (layoutEmployeeSelect) {
-                    // Check if the option exists in the dropdown
-                    const optionExists = Array.from(layoutEmployeeSelect.options).some(option => 
-                        option.value == designer.employee_id
-                    );
-                    if (optionExists) {
-                        layoutEmployeeSelect.value = designer.employee_id;
-                        // Trigger change event to update any dependent elements
-                        layoutEmployeeSelect.dispatchEvent(new Event('change'));
-                    }
-                }
-            }
-        },
         
         assignProductionEmployee() {
             // Find production employees
@@ -515,11 +483,59 @@ function orderForm() {
             }
         },
         
+        calculateDiscount(subtotal, quantity) {
+            for (const rule of this.discountRules) {
+                if (quantity >= rule.min_quantity && (rule.max_quantity === null || quantity <= rule.max_quantity)) {
+                    if (rule.discount_type === 'percentage') {
+                        return subtotal * (rule.discount_percentage / 100);
+                    } else {
+                        return rule.discount_amount;
+                    }
+                }
+            }
+            
+            return 0;
+        },
+        
+        getDiscountRule(quantity) {
+            for (const rule of this.discountRules) {
+                if (quantity >= rule.min_quantity && (rule.max_quantity === null || quantity <= rule.max_quantity)) {
+                    if (rule.discount_type === 'percentage') {
+                        return rule.discount_percentage + '%';
+                    } else {
+                        return '₱' + rule.discount_amount.toFixed(2);
+                    }
+                }
+            }
+            
+            return '';
+        },
+        
         init() {
             this.addItem(); // Add first item by default
             this.assignProductionEmployee(); // Auto-assign production employee
         }
     }
 }
+
+// Handle reference number field visibility
+document.addEventListener('DOMContentLoaded', function() {
+    const paymentMethodSelect = document.getElementById('payment_method');
+    const referenceNumberField = document.getElementById('reference_number_field');
+    const referenceNumberInput = document.getElementById('reference_number');
+    
+    paymentMethodSelect.addEventListener('change', function() {
+        const selectedMethod = this.value;
+        
+        if (selectedMethod === 'GCash' || selectedMethod === 'Bank Transfer') {
+            referenceNumberField.style.display = 'block';
+            referenceNumberInput.required = true;
+        } else {
+            referenceNumberField.style.display = 'none';
+            referenceNumberInput.required = false;
+            referenceNumberInput.value = ''; // Clear the field when hidden
+        }
+    });
+});
 </script>
 @endsection

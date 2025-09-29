@@ -8,37 +8,38 @@ use Illuminate\Http\Request;
 
 class DiscountRuleController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
     public function index()
     {
-        $rules = DiscountRule::orderBy('created_at', 'desc')->paginate(15);
-        return view('admin.discount-rules.index', compact('rules'));
+        $discountRules = DiscountRule::orderBy('min_quantity')->get();
+        return view('admin.discount-rules.index', compact('discountRules'));
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
     public function create()
     {
         return view('admin.discount-rules.create');
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
     public function store(Request $request)
     {
         $validated = $request->validate([
             'rule_name' => 'required|string|max:255',
-            'rule_type' => 'required|in:percentage,fixed',
-            'rule_value' => 'required|numeric|min:0',
-            'minimum_amount' => 'nullable|numeric|min:0',
-            'maximum_discount' => 'nullable|numeric|min:0',
-            'is_active' => 'boolean',
             'description' => 'nullable|string',
+            'min_quantity' => 'required|integer|min:1',
+            'max_quantity' => 'nullable|integer|min:1|gte:min_quantity',
+            'discount_percentage' => 'required_without:discount_amount|nullable|numeric|min:0|max:100',
+            'discount_amount' => 'required_without:discount_percentage|nullable|numeric|min:0',
+            'discount_type' => 'required|in:percentage,fixed',
+            'is_active' => 'boolean',
+            'valid_from' => 'nullable|date',
+            'valid_until' => 'nullable|date|after:valid_from',
         ]);
+
+        // Ensure only one discount type is set
+        if ($validated['discount_type'] === 'percentage') {
+            $validated['discount_amount'] = 0;
+        } else {
+            $validated['discount_percentage'] = 0;
+        }
 
         DiscountRule::create($validated);
 
@@ -46,36 +47,37 @@ class DiscountRuleController extends Controller
                         ->with('success', 'Discount rule created successfully.');
     }
 
-    /**
-     * Display the specified resource.
-     */
     public function show(DiscountRule $discountRule)
     {
         return view('admin.discount-rules.show', compact('discountRule'));
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
     public function edit(DiscountRule $discountRule)
     {
         return view('admin.discount-rules.edit', compact('discountRule'));
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
     public function update(Request $request, DiscountRule $discountRule)
     {
         $validated = $request->validate([
             'rule_name' => 'required|string|max:255',
-            'rule_type' => 'required|in:percentage,fixed',
-            'rule_value' => 'required|numeric|min:0',
-            'minimum_amount' => 'nullable|numeric|min:0',
-            'maximum_discount' => 'nullable|numeric|min:0',
-            'is_active' => 'boolean',
             'description' => 'nullable|string',
+            'min_quantity' => 'required|integer|min:1',
+            'max_quantity' => 'nullable|integer|min:1|gte:min_quantity',
+            'discount_percentage' => 'required_without:discount_amount|nullable|numeric|min:0|max:100',
+            'discount_amount' => 'required_without:discount_percentage|nullable|numeric|min:0',
+            'discount_type' => 'required|in:percentage,fixed',
+            'is_active' => 'boolean',
+            'valid_from' => 'nullable|date',
+            'valid_until' => 'nullable|date|after:valid_from',
         ]);
+
+        // Ensure only one discount type is set
+        if ($validated['discount_type'] === 'percentage') {
+            $validated['discount_amount'] = 0;
+        } else {
+            $validated['discount_percentage'] = 0;
+        }
 
         $discountRule->update($validated);
 
@@ -83,14 +85,19 @@ class DiscountRuleController extends Controller
                         ->with('success', 'Discount rule updated successfully.');
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
     public function destroy(DiscountRule $discountRule)
     {
         $discountRule->delete();
 
         return redirect()->route('admin.discount-rules.index')
                         ->with('success', 'Discount rule deleted successfully.');
+    }
+
+    public function toggleStatus(DiscountRule $discountRule)
+    {
+        $discountRule->update(['is_active' => !$discountRule->is_active]);
+
+        $status = $discountRule->is_active ? 'activated' : 'deactivated';
+        return back()->with('success', "Discount rule {$status} successfully.");
     }
 }

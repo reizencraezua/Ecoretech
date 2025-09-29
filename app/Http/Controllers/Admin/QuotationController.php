@@ -7,6 +7,7 @@ use App\Models\Quotation;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\Service;
+use App\Models\DiscountRule;
 use Illuminate\Http\Request;
 
 class QuotationController extends Controller
@@ -38,8 +39,9 @@ class QuotationController extends Controller
 		$customers = Customer::orderBy('customer_firstname')->get();
 		$products = Product::with(['category', 'size', 'unit'])->orderBy('product_name')->get();
 		$services = Service::with(['category', 'size', 'unit'])->orderBy('service_name')->get();
+		$discountRules = DiscountRule::active()->validAt()->orderBy('min_quantity')->get();
 
-		return view('admin.quotations.create', compact('customers', 'products', 'services'));
+		return view('admin.quotations.create', compact('customers', 'products', 'services', 'discountRules'));
 	}
 
 	public function store(Request $request)
@@ -54,6 +56,10 @@ class QuotationController extends Controller
 			'items.*.id' => 'required|integer',
 			'items.*.quantity' => 'required|integer|min:1',
 			'items.*.price' => 'required|numeric|min:0',
+			'items.*.layout' => 'nullable|boolean',
+			'items.*.layoutPrice' => 'nullable|numeric|min:0',
+			'items.*.discountAmount' => 'nullable|numeric|min:0',
+			'items.*.discountRule' => 'nullable|string',
 		]);
 
 		$quotation = Quotation::create([
@@ -66,6 +72,16 @@ class QuotationController extends Controller
 
 		foreach ($validated['items'] as $item) {
 			$subtotal = $item['quantity'] * $item['price'];
+			
+			// Add layout price if checked
+			if ($item['layout'] ?? false) {
+				$subtotal += $item['layoutPrice'] ?? 0;
+			}
+			
+			// Apply discount
+			$discountAmount = $item['discountAmount'] ?? 0;
+			$subtotal -= $discountAmount;
+			$subtotal = max(0, $subtotal); // Ensure subtotal is not negative
 			
 			$quotation->details()->create([
 				'quantity' => $item['quantity'],

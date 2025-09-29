@@ -5,7 +5,34 @@
 @section('page-description', 'Manage your product inventory and pricing')
 
 @section('content')
-<div class="space-y-6" x-data="{ productModal: false, editModal: false, editingProduct: null }">
+<div class="space-y-6" x-data="{ 
+	productModal: false, 
+	editModal: false, 
+	editingProduct: null,
+	requiresLayout: false,
+	toggleLayoutPrice() {
+		this.requiresLayout = !this.requiresLayout;
+		const layoutPriceInput = document.getElementById('layout_price');
+		if (layoutPriceInput) {
+			layoutPriceInput.disabled = !this.requiresLayout;
+			if (!this.requiresLayout) {
+				layoutPriceInput.value = '0';
+			}
+		}
+	},
+	toggleEditLayoutPrice() {
+		if (this.editingProduct) {
+			this.editingProduct.requires_layout = !this.editingProduct.requires_layout;
+			const editLayoutPriceInput = document.getElementById('edit_layout_price');
+			if (editLayoutPriceInput) {
+				editLayoutPriceInput.disabled = !this.editingProduct.requires_layout;
+				if (!this.editingProduct.requires_layout) {
+					this.editingProduct.layout_price = 0;
+				}
+			}
+		}
+	}
+}">
 	<!-- Header Actions -->
 	<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
 		<div class="flex items-center space-x-4">
@@ -114,9 +141,10 @@
             @csrf
 
             <div class="mb-8">
-                <h3 class="text-lg font-medium text-gray-900 mb-4 border-b border-gray-200 pb-2">Product Details</h3>
+                <h3 class="text-lg font-medium text-gray-900 mb-4 border-b border-gray-200 pb-2">Product Information</h3>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
+                    <!-- Product Name -->
+                    <div class="md:col-span-2">
                         <label for="product_name" class="block text-sm font-medium text-gray-700 mb-1">Product Name *</label>
                         <input type="text" name="product_name" id="product_name" value="{{ old('product_name') }}" required
                                class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-maroon focus:border-maroon @error('product_name') border-red-500 @enderror"
@@ -126,6 +154,7 @@
                         @enderror
                     </div>
 
+                    <!-- Base Price -->
                     <div>
                         <label for="base_price" class="block text-sm font-medium text-gray-700 mb-1">Base Price (₱) *</label>
                         <div class="relative">
@@ -139,14 +168,54 @@
                         @error('base_price')
                             <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
                         @enderror
+                        <p class="text-xs text-gray-500 mt-1">Standard unit price for this product</p>
                     </div>
 
 
+					<div>
+                        <div class="flex items-center space-x-3 p-4 bg-gray-50 rounded-lg">
+                            <input type="checkbox" name="requires_layout" id="requires_layout" value="1" {{ old('requires_layout') ? 'checked' : '' }}
+                                   class="h-4 w-4 text-maroon focus:ring-maroon border-gray-300 rounded" @change="toggleLayoutPrice()">
+                            <div>
+                                <label for="requires_layout" class="text-sm font-medium text-gray-900 cursor-pointer">
+                                    Requires Layout Design
+                                </label>
+                                <p class="text-xs text-gray-500 mt-1">Check if this product needs layout design services</p>
+                            </div>
+                        </div>
+                        @error('requires_layout')
+                            <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+					
+                    <!-- Layout Price -->
+					<div>
+						<label for="layout_price" class="block text-sm font-medium text-gray-700 mb-1">Layout Price (₱)</label>
+						<div class="relative">
+							<div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+								<span class="text-gray-500 sm:text-sm">₱</span>
+							</div>
+							<input type="number" name="layout_price" id="layout_price" value="{{ old('layout_price') }}" step="0.01" min="0"
+								   class="w-full pl-8 pr-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-maroon focus:border-maroon @error('layout_price') border-red-500 @enderror"
+								   placeholder="0.00" :disabled="!requiresLayout">
+						</div>
+						@error('layout_price')
+							<p class="text-red-500 text-xs mt-1">{{ $message }}</p>
+						@enderror
+						<p class="text-xs text-gray-500 mt-1">Additional cost for layout design services</p>
+					</div>
+
+                    <!-- Requires Layout Checkbox -->
+                 
+
+
+                    <!-- Product Description -->
                     <div class="md:col-span-2">
-                        <label for="product_description" class="block text-sm font-medium text-gray-700 mb-1">Description</label>
-                        <textarea name="product_description" id="product_description" rows="4"
+                        <label for="product_description" class="block text-sm font-medium text-gray-700 mb-1">Product Description</label>
+                        <textarea name="product_description" id="product_description" rows="3"
                                   class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-maroon focus:border-maroon @error('product_description') border-red-500 @enderror"
-                                  placeholder="Detailed description of the product, specifications, and delivery time...">{{ old('product_description') }}</textarea>
+                                  placeholder="Detailed description of the product, materials, specifications, etc...">{{ old('product_description') }}</textarea>
                         @error('product_description')
                             <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
                         @enderror
@@ -234,6 +303,32 @@
 								   placeholder="0.00">
 						</div>
 					</div>
+
+					<div>
+						<div class="flex items-center space-x-3">
+							<input type="checkbox" name="requires_layout" id="edit_requires_layout" value="1" 
+								   x-model="editingProduct ? editingProduct.requires_layout : false"
+								   class="h-4 w-4 text-maroon focus:ring-maroon border-gray-300 rounded" @change="toggleEditLayoutPrice()">
+							<label for="edit_requires_layout" class="text-sm font-medium text-gray-700 cursor-pointer">
+								Requires Layout Design
+							</label>
+						</div>
+						<p class="text-xs text-gray-500 mt-1">Check if this product needs layout design services</p>
+					</div>
+
+					<div>
+						<label for="edit_layout_price" class="block text-sm font-medium text-gray-700 mb-1">Layout Price (₱)</label>
+						<div class="relative">
+							<div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+								<span class="text-gray-500 sm:text-sm">₱</span>
+							</div>
+							<input type="number" name="layout_price" id="edit_layout_price" x-model="editingProduct ? editingProduct.layout_price : 0" step="0.01" min="0"
+								   class="w-full pl-8 pr-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-maroon focus:border-maroon"
+								   placeholder="0.00" :disabled="!editingProduct || !editingProduct.requires_layout">
+						</div>
+					</div>
+
+					
 
 					
 					<div class="md:col-span-2">

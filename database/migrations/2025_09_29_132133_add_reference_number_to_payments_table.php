@@ -11,9 +11,8 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('discount_settings', function (Blueprint $table) {
-            $table->id();
-            $table->timestamps();
+        Schema::table('payments', function (Blueprint $table) {
+            $table->string('reference_number')->nullable()->after('payment_method');
         });
     }
 
@@ -22,6 +21,8 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('discount_settings');
+        Schema::table('payments', function (Blueprint $table) {
+            $table->dropColumn('reference_number');
+        });
     }
 };

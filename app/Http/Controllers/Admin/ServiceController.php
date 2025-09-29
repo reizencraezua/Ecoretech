@@ -53,6 +53,9 @@ class ServiceController extends Controller
         $validator = Validator::make($request->all(), [
             'service_name' => 'required|string|max:255|unique:services,service_name',
             'base_fee' => 'required|numeric|min:0|max:999999.99',
+            'layout_price' => 'nullable|numeric|min:0|max:999999.99',
+            'requires_layout' => 'nullable|boolean',
+            'layout_description' => 'nullable|string|max:1000',
             'description' => 'nullable|string|max:1000',
         ], [
             'service_name.required' => 'Service name is required.',
@@ -61,7 +64,11 @@ class ServiceController extends Controller
             'base_fee.numeric' => 'Base fee must be a valid number.',
             'base_fee.min' => 'Base fee cannot be negative.',
             'base_fee.max' => 'Base fee cannot exceed ₱999,999.99.',
+            'layout_price.numeric' => 'Layout price must be a valid number.',
+            'layout_price.min' => 'Layout price cannot be negative.',
+            'layout_price.max' => 'Layout price cannot exceed ₱999,999.99.',
             'description.max' => 'Description cannot exceed 1000 characters.',
+            'layout_description.max' => 'Layout description cannot exceed 1000 characters.',
         ]);
 
         if ($validator->fails()) {
@@ -75,13 +82,9 @@ class ServiceController extends Controller
                 'service_name' => $request->service_name,
                 'base_fee' => $request->base_fee,
                 'layout_price' => $request->layout_price ?? 0,
+                'requires_layout' => $request->has('requires_layout'),
+                'layout_description' => $request->layout_description,
                 'description' => $request->description,
-                'category_id' => $request->category_id,
-                'size_id' => $request->size_id,
-                'unit_id' => $request->unit_id,
-                'discount_percentage' => $request->discount_percentage ?? 0,
-                'discount_amount' => $request->discount_amount ?? 0,
-                'discount_type' => $request->discount_type,
             ]);
 
             return redirect()->route('admin.services.index')
@@ -122,13 +125,9 @@ class ServiceController extends Controller
             'service_name' => 'required|string|max:255|unique:services,service_name,' . $service->service_id . ',service_id',
             'base_fee' => 'required|numeric|min:0|max:999999.99',
             'layout_price' => 'nullable|numeric|min:0|max:999999.99',
+            'requires_layout' => 'nullable|boolean',
+            'layout_description' => 'nullable|string|max:1000',
             'description' => 'nullable|string|max:1000',
-            'category_id' => 'nullable|exists:categories,category_id',
-            'size_id' => 'nullable|exists:sizes,size_id',
-            'unit_id' => 'nullable|exists:units,unit_id',
-            'discount_percentage' => 'nullable|numeric|min:0|max:100',
-            'discount_amount' => 'nullable|numeric|min:0',
-            'discount_type' => 'required|in:percentage,fixed',
         ], [
             'service_name.required' => 'Service name is required.',
             'service_name.unique' => 'A service with this name already exists.',
@@ -136,7 +135,11 @@ class ServiceController extends Controller
             'base_fee.numeric' => 'Base fee must be a valid number.',
             'base_fee.min' => 'Base fee cannot be negative.',
             'base_fee.max' => 'Base fee cannot exceed ₱999,999.99.',
+            'layout_price.numeric' => 'Layout price must be a valid number.',
+            'layout_price.min' => 'Layout price cannot be negative.',
+            'layout_price.max' => 'Layout price cannot exceed ₱999,999.99.',
             'description.max' => 'Description cannot exceed 1000 characters.',
+            'layout_description.max' => 'Layout description cannot exceed 1000 characters.',
         ]);
 
         if ($validator->fails()) {
@@ -150,13 +153,9 @@ class ServiceController extends Controller
                 'service_name' => $request->service_name,
                 'base_fee' => $request->base_fee,
                 'layout_price' => $request->layout_price ?? 0,
+                'requires_layout' => $request->has('requires_layout'),
+                'layout_description' => $request->layout_description,
                 'description' => $request->description,
-                'category_id' => $request->category_id,
-                'size_id' => $request->size_id,
-                'unit_id' => $request->unit_id,
-                'discount_percentage' => $request->discount_percentage ?? 0,
-                'discount_amount' => $request->discount_amount ?? 0,
-                'discount_type' => $request->discount_type,
             ]);
 
             return redirect()->route('admin.services.index')

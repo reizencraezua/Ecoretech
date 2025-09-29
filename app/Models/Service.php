@@ -16,10 +16,15 @@ class Service extends Model
         'service_name',
         'description',
         'base_fee',
+        'layout_price',
+        'requires_layout',
+        'layout_description',
     ];
 
     protected $casts = [
         'base_fee' => 'decimal:2',
+        'layout_price' => 'decimal:2',
+        'requires_layout' => 'boolean',
     ];
 
 

@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\Employee;
 use App\Models\Product;
 use App\Models\Service;
+use App\Models\DiscountRule;
 use Illuminate\Http\Request;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
@@ -44,8 +45,9 @@ class OrderController extends Controller
 		$employees = Employee::with('job')->orderBy('employee_firstname')->get();
 		$products = Product::orderBy('product_name')->get();
 		$services = Service::orderBy('service_name')->get();
+		$discountRules = DiscountRule::active()->validAt()->orderBy('min_quantity')->get();
 
-		return view('admin.orders.create', compact('customers', 'employees', 'products', 'services'));
+		return view('admin.orders.create', compact('customers', 'employees', 'products', 'services', 'discountRules'));
 	}
 
 	public function store(Request $request)
@@ -63,7 +65,10 @@ class OrderController extends Controller
 			'items.*.unit' => 'nullable|string',
 			'items.*.size' => 'nullable|string',
 			'items.*.price' => 'required|numeric|min:0',
-			'items.*.discount' => 'nullable|numeric|min:0',
+			'items.*.layout' => 'nullable|boolean',
+			'items.*.layoutPrice' => 'nullable|numeric|min:0',
+			'items.*.discountAmount' => 'nullable|numeric|min:0',
+			'items.*.discountRule' => 'nullable|string',
 			'layout_design' => 'nullable|boolean',
 			'layout_design_fee' => 'nullable|numeric|min:0',
             // optional initial payment
@@ -71,15 +76,26 @@ class OrderController extends Controller
             'payment.payment_method' => 'nullable|in:Cash,GCash,Bank Transfer,Check,Credit Card',
             'payment.payment_term' => 'nullable|in:Downpayment,Initial,Full',
             'payment.amount_paid' => 'nullable|numeric|min:0',
+            'payment.reference_number' => 'nullable|string|max:255',
             'payment.remarks' => 'nullable|string',
 		]);
 
 		$totalAmount = 0;
 		
 		foreach ($validated['items'] as $item) {
-			$subtotal = $item['quantity'] * $item['price'];
-			$discount = $item['discount'] ?? 0;
-			$totalAmount += $subtotal - $discount;
+			// Calculate base amount (Quantity × Price)
+			$baseAmount = $item['quantity'] * $item['price'];
+			
+			// Apply discount to base amount
+			$discountAmount = $item['discountAmount'] ?? 0;
+			$subtotal = $baseAmount - $discountAmount;
+			
+			// Add layout price if checked (after discount)
+			if ($item['layout'] ?? false) {
+				$subtotal += $item['layoutPrice'] ?? 0;
+			}
+			
+			$totalAmount += max(0, $subtotal); // Ensure subtotal is not negative
 		}
 		
 		// Add layout design fee if selected
@@ -98,10 +114,20 @@ class OrderController extends Controller
 		]);
 
 		foreach ($validated['items'] as $item) {
-			$subtotal = $item['quantity'] * $item['price'];
-			$discount = $item['discount'] ?? 0;
-			$vat = ($subtotal - $discount) * 0.12;
+			// Calculate base amount (Quantity × Price)
+			$baseAmount = $item['quantity'] * $item['price'];
 			
+			// Apply discount to base amount
+			$discountAmount = $item['discountAmount'] ?? 0;
+			$subtotal = $baseAmount - $discountAmount;
+			
+			// Add layout price if checked (after discount)
+			if ($item['layout'] ?? false) {
+				$subtotal += $item['layoutPrice'] ?? 0;
+			}
+			
+			$subtotal = max(0, $subtotal); // Ensure subtotal is not negative
+			$vat = $subtotal * 0.12;
 
 			$order->details()->create([
 				'quantity' => $item['quantity'],
@@ -110,7 +136,6 @@ class OrderController extends Controller
 				'price' => $item['price'],
 				'subtotal' => $subtotal,
 				'vat' => $vat,
-				'discount' => $discount,
 				'product_id' => $item['type'] === 'product' ? $item['id'] : null,
 				'service_id' => $item['type'] === 'service' ? $item['id'] : null,
 			]);
@@ -131,6 +156,7 @@ class OrderController extends Controller
                 'amount_paid' => $payment['amount_paid'],
                 'change' => $change,
                 'balance' => $remaining,
+                'reference_number' => $payment['reference_number'] ?? null,
                 'remarks' => $payment['remarks'] ?? null,
                 'order_id' => $order->order_id,
             ]);
@@ -186,7 +212,6 @@ class OrderController extends Controller
 			'items.*.unit' => 'nullable|string',
 			'items.*.size' => 'nullable|string',
 			'items.*.price' => 'required|numeric|min:0',
-			'items.*.discount' => 'nullable|numeric|min:0',
 			'layout_design' => 'nullable|boolean',
 			'layout_design_fee' => 'nullable|numeric|min:0',
 		]);
@@ -195,8 +220,7 @@ class OrderController extends Controller
 		
 		foreach ($validated['items'] as $item) {
 			$subtotal = $item['quantity'] * $item['price'];
-			$discount = $item['discount'] ?? 0;
-			$totalAmount += $subtotal - $discount;
+			$totalAmount += $subtotal;
 		}
 		
 		// Add layout design fee if selected
@@ -220,8 +244,7 @@ class OrderController extends Controller
 		// Create new order details
 		foreach ($validated['items'] as $item) {
 			$subtotal = $item['quantity'] * $item['price'];
-			$discount = $item['discount'] ?? 0;
-			$vat = ($subtotal - $discount) * 0.12;
+			$vat = $subtotal * 0.12;
 			
 
 			$order->details()->create([
@@ -231,7 +254,6 @@ class OrderController extends Controller
 				'price' => $item['price'],
 				'subtotal' => $subtotal,
 				'vat' => $vat,
-				'discount' => $discount,
 				'product_id' => $item['type'] === 'product' ? $item['id'] : null,
 				'service_id' => $item['type'] === 'service' ? $item['id'] : null,
 			]);

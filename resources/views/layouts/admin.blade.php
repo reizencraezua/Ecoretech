@@ -134,6 +134,13 @@
                                     <span x-show="!sidebarOpen" class="sidebar-tooltip">Services</span>
                                 </li>
                                 <li class="relative sidebar-item">
+                                    <a href="{{ route('admin.discount-rules.index') }}" class="sidebar-link {{ request()->routeIs('admin.discount-rules.*') ? 'sidebar-active' : '' }}">
+                                        <i class="fas fa-percent sidebar-icon"></i>
+                                        <span x-show="sidebarOpen">Discount Rules</span>
+                                    </a>
+                                    <span x-show="!sidebarOpen" class="sidebar-tooltip">Discount Rules</span>
+                                </li>
+                                <li class="relative sidebar-item">
                                     <a href="{{ route('admin.employees.index') }}" class="sidebar-link {{ request()->routeIs('admin.employees.*') ? 'sidebar-active' : '' }}">
                                         <i class="fas fa-user-tie sidebar-icon"></i>
                                         <span x-show="sidebarOpen">Employees</span>

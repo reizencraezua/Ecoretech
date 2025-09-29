@@ -17,6 +17,7 @@ class Payment extends Model
         'amount_paid',
         'change',
         'balance',
+        'reference_number',
         'remarks',
         'order_id',
     ];

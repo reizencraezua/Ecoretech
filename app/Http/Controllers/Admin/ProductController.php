@@ -35,7 +35,13 @@ class ProductController extends Controller
 		$validated = $request->validate([
 			'product_name' => 'required|string|max:255',
 			'base_price' => 'required|numeric|min:0',
+			'layout_price' => 'nullable|numeric|min:0',
+			'requires_layout' => 'nullable|boolean',
+			'layout_description' => 'nullable|string',
 			'product_description' => 'nullable|string',
+			'category_id' => 'nullable|exists:categories,category_id',
+			'size_id' => 'nullable|exists:sizes,size_id',
+			'unit_id' => 'nullable|exists:units,unit_id',
 		]);
 
 		Product::create($validated);
@@ -85,7 +91,13 @@ class ProductController extends Controller
 		$validated = $request->validate([
 			'product_name' => 'required|string|max:255',
 			'base_price' => 'required|numeric|min:0',
+			'layout_price' => 'nullable|numeric|min:0',
+			'requires_layout' => 'nullable|boolean',
+			'layout_description' => 'nullable|string',
 			'product_description' => 'nullable|string',
+			'category_id' => 'nullable|exists:categories,category_id',
+			'size_id' => 'nullable|exists:sizes,size_id',
+			'unit_id' => 'nullable|exists:units,unit_id',
 		]);
 
 		$product->update($validated);
